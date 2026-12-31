@@ -26,12 +26,12 @@ Related: [`business_requirements.md`](business_requirements.md), [`project_scope
 | 2 | Seats short | Summary | Per role x site: MAX(0, approved plan - active headcount), summed. A surplus never offsets a shortage. | Plan + employee, latest month-end | `[Seats Short]` |
 | 3 | Uncovered seats | Hiring | Per role x site: MAX(0, seats short - active requisitions), summed. These need a requisition, not faster hiring. | Plan + employee + vacancy, latest Friday | `[Uncovered Seats]` |
 | 4 | Past SLA % | Hiring | Active requisitions open longer than the role time-to-fill SLA, divided by active requisitions. Shown as X of Y (%) on Summary so small denominators (under 5) stay visible. | Vacancy + role SLA, latest Friday | `[Open Reqs Past SLA %]` |
-| 5 | Escalated seats | Hiring | Active requisitions open over 60 calendar days in non-Support roles. | Vacancy, latest Friday | `[Watchlist Escalated Flag]` |
+| 5 | Escalated seats | Hiring | Active requisitions open for 60 or more calendar days in non-Support roles. | Vacancy, latest Friday | `[Watchlist Escalated Flag]` |
 | 6 | Vacancy cost | Hiring | Sum of working days open x daily cash cover cost, active requisitions only. On Hold costs zero; opportunity risk is excluded. | Vacancy, 12M flow | `[Vacancy Cash Cost]` |
 | 7 | Regrettable rate | Retention | Regrettable exits divided by average active headcount over 12 months. Gap = rate - department ceiling. | Separation + employee, 12M | `[Regrettable Rate]`, `[Regrettable Gap (pp)]` |
-| 8 | Regrettable exits | Retention | Voluntary exits by employees rated Exceeds Expectations at exit. Counts of 1 to 2 are suppressed. | Separation, 12M | `[Regrettable Exits]`, `[Regrettable Exits (Display)]` |
-| 9 | Retention exposure | Retention | Replacement cash + ramp-up cost of exits that are regrettable AND addressable. | Separation, 12M flow | `[Retention Exposure]` |
-| 10 | Avg. high-performer replacement cost | Retention | Retention exposure divided by the number of regrettable, addressable exits. | Separation, 12M | `[Replacement Cost per Exit]` |
+| 8 | Regrettable exits | Retention | Voluntary separations marked with `is_regrettable_flag = 1` in the committed synthetic Gold data. Includes Exceeds- and Meets-rated employees. Counts of 1 to 2 are suppressed. | Separation, 12M | `[Regrettable Exits]`, `[Regrettable Exits (Display)]` |
+| 9 | Retention exposure | Retention | Modeled sum of replacement cash cost and estimated ramp-up productivity loss for exits that are both regrettable and addressable. | Separation, 12M flow | `[Retention Exposure]` |
+| 10 | Average replacement cost per exit | Retention | Retention exposure divided by the number of regrettable, addressable exits. | Separation, 12M | `[Replacement Cost per Exit]` |
 | 11 | Early-tenure exit share | Retention | Regrettable exits with under 1 year tenure (the under-90-days and under-1-year bands) divided by total regrettable exits. | Separation + tenure, 12M | `[Early-Tenure Exit Share]` |
 | 12 | Role cumulative exposure % | Summary | Roles ranked by retention + vacancy exposure; the line tracks the running share across all roles (top 5 of 32 roles carry 53%). | Derived, 12M | `[Role Cumulative Exposure %]` |
 | 13 | Change vs prior 12M | Summary | (Current 12M - prior 12M) divided by prior 12M, across consecutive 12-month closed windows. "Unchanged" when equal. | Summary card, YoY | `[Total Exposure YoY %]` |
@@ -51,7 +51,7 @@ Related: [`business_requirements.md`](business_requirements.md), [`project_scope
 | `[Total Exposure]` | `[Retention Exposure]` + `[Vacancy Cash Cost]`. Blank when retention exposure is blank. |
 | `[Total Exposure Impact]` | `[Retention Exposure (Financial)]` + `[Vacancy Cash Cost]`, unguarded. Drives the role ranking. |
 | `[Replacement Cost per Exit]` | `[Retention Exposure]` divided by the count of regrettable, addressable exits. Blank if average headcount is under the minimum or the count is under the minimum exit count. |
-| `[Exit Reason Replacement Cost (12M Regrettable)]` | Replacement cash + ramp-up cost of regrettable exits in the window, by exit reason. It does not require the exit to be addressable and has no privacy guard, so its total can exceed retention exposure. |
+| `[Exit Reason Replacement Cost (12M Regrettable)]` | Replacement cash cost plus estimated ramp-up productivity loss for all regrettable exits in the window, grouped by exit reason. The calculation does not require the exit to be addressable and has no privacy guard, so its total can exceed retention exposure. |
 
 ### 3.2 Hiring
 
@@ -92,13 +92,13 @@ Related: [`business_requirements.md`](business_requirements.md), [`project_scope
 |---|---|
 | Active requisition / On Hold | Active = Open or Offer Extended. On Hold is paused: costs zero and covers no seat. |
 | Growth / Backfill | Growth adds an approved seat; Backfill replaces someone who left. |
-| Regrettable exit | Voluntary exit by a high performer (Exceeds Expectations). Nothing else qualifies. |
-| Addressable exit | Reason is Compensation, Career Growth, Manager/Leadership, or Workload/Burnout. |
-| Replacement cost | Cash (offboarding, backfill, onboarding) + ramp-up productivity deficit. Excludes vacancy cost. |
+| Regrettable exit | Voluntary separation marked with `is_regrettable_flag = 1` in the committed synthetic Gold data. This includes both Exceeds- and Meets-rated employees. |
+| Addressable exit | A flagged regrettable exit with a recorded reason of Compensation, Career Growth, Manager/Leadership, or Workload/Burnout. Relocation is excluded. |
+| Replacement cost | Modeled replacement burden comprising replacement cash costs (offboarding, backfill and onboarding) plus estimated ramp-up productivity loss. Excludes vacancy cost. |
 | Cash cost vs opportunity risk | Cash cover is a real outlay. Opportunity risk is notional margin, reported separately, never in exposure. |
-| Exposure | Retention exposure + vacancy cash cost: one peso scale for both levers. |
+| Exposure | Total modeled exposure: retention exposure plus vacancy cash cost, expressed on a common PHP scale for hiring and retention. Opportunity risk is reported separately as notional margin risk and excluded. |
 | Period | Rolling 12 closed months, locked (Oct 2025 to Sep 2026). Working day = Mon to Fri excluding PH holidays. |
-| Priority / Recommended action | Next step mapped to intake gap (50% or more short seats uncovered), SLA breach (33% or more past SLA), and dominant exit driver (50% or more of regrettable exits). |
+| Priority / Recommended action | Department and role/site recommendations combine hiring intake gaps, SLA delays and mapped regrettable-exit drivers, using the applicable thresholds and minimum-count rules. |
 | Lever | Larger peso cost line (Hire vs. Retain) for a role x site cohort; indicates where cost sits and can differ from the department verdict. |
 
 ## 5. Verdict rules
@@ -144,7 +144,7 @@ For a role x site cohort: **Retain** if retention exposure is higher than vacanc
 
 ## 6. Thresholds
 
-All thresholds are rows in `cfg_threshold`. Measures in `Helpers\Thresholds` read them with a lookup by parameter name.
+The `cfg_threshold` table stores the configurable parameters listed below. Some decision triggers are hard-coded in DAX, while vacancy escalation is calculated in SQL using the configured calendar-day threshold. See the known gaps below.
 
 | Parameter | Value | Unit | Used by | Read by measure |
 |---|---|---|---|---|

@@ -6,13 +6,13 @@ These requirements describe what the Hiring and Retention Triage report must do.
 
 | ID | Question | Answered on |
 |---|---|---|
-| BQ-01 | For each department, is the bigger cost in unfilled seats or in losing high performers? | Summary |
+| BQ-01 | For each department, is the larger workforce exposure associated with unfilled positions, regrettable exits, or both? | Summary |
 | BQ-02 | How much cost is at stake in total, and how does it compare with the prior 12 months? | Summary |
 | BQ-03 | Which few roles carry most of the cost? | Summary |
 | BQ-04 | Where is the plan not staffed, and which gaps need a new requisition rather than faster hiring? | Hiring |
 | BQ-05 | Which open requisitions are too slow, or old enough to escalate? | Hiring |
 | BQ-06 | Are regrettable exits above the department ceiling, and who is leaving (tenure, grade)? | Retention |
-| BQ-07 | Why do high performers leave, and what does each reason cost? | Retention |
+| BQ-07 | Which recorded exit reasons are associated with the greatest replacement costs among regrettable exits? | Retention |
 | BQ-08 | Is a retention problem concentrated in one site? | Retention |
 | BQ-09 | What does each number mean and how is it calculated? | Definitions |
 
@@ -53,7 +53,7 @@ These requirements describe what the Hiring and Retention Triage report must do.
 | ID | Requirement | Measures |
 |---|---|---|
 | FR-30 | Show five cards: regrettable rate, retention exposure, regrettable exits, replacement cost per exit, early-tenure exit share. | `Regrettable Rate`, `Retention Exposure`, `Regrettable Exits`, `Replacement Cost per Exit`, `Early-Tenure Exit Share` |
-| FR-31 | Show regrettable attrition against the ceiling as a bullet table: one company-wide row and one row per department. Each row has a bar for the regrettable rate, a tick for the ceiling and the gap in percentage points. All rows share one scale so bar lengths can be compared. | `Retention Bullet SVG`, `Retention Bullet Gap`, `Retention Bullet Gap Color`, `Regrettable Rate`, `Weighted Target Rate` |
+| FR-31 | Show the regrettable-exit rate against its ceiling as a bullet table: one company-wide row and one row per department. Each row has a bar for the regrettable rate, a tick for the ceiling and the gap in percentage points. All rows share one scale so bar lengths can be compared. | `Retention Bullet SVG`, `Retention Bullet Gap`, `Retention Bullet Gap Color`, `Regrettable Rate`, `Weighted Target Rate` |
 | FR-32 | Show a tenure by grade heatmap of retention exposure in PHP millions, with suppressed cells marked. | `Heatmap Matrix Cell (Display)`, `Heatmap Background Color` |
 | FR-33 | Show exit reasons ranked by replacement cost for regrettable exits. | `Exit Reason Replacement Cost (12M Regrettable)` |
 | FR-34 | Show a site hotspots table at department by site level with headcount, regrettable exits, rate against target, exposure and a recommended action. | `Site Hotspot Recommended Action`, `Cohort Dept x Site` |
@@ -75,20 +75,20 @@ These requirements describe what the Hiring and Retention Triage report must do.
 | BR-02 | **Retention signal** fires when the regrettable gap is at least +2.0 percentage points and there are at least 5 regrettable exits. |
 | BR-03 | **Verdict:** both signals fire = Both; hiring only = Hire; retention only = Retain; neither, but one site breaches = Targeted retention; neither = Hold. A hiring signal with an insufficient retention signal gives Hire; otherwise insufficient data. |
 | BR-04 | **Targeted retention:** the department gap is under +2.0pp, but a site has a gap of at least +2.0pp, at least 5 exits and at least 50% of the department's regrettable exits. |
-| BR-05 | **Regrettable exit:** a voluntary exit by an employee rated Exceeds Expectations at exit. Nothing else qualifies. |
-| BR-06 | **Addressable exit:** the reason is Compensation, Career Growth, Manager/Leadership or Workload/Burnout. |
-| BR-07 | **Retention exposure:** replacement cash cost plus ramp-up cost of exits that are both regrettable and addressable. |
-| BR-08 | **Total exposure:** retention exposure plus vacancy cash cost. Opportunity risk is never included. |
+| BR-05 | **Regrettable exit:** a voluntary separation marked with `is_regrettable_flag = 1` in the committed synthetic Gold data. This classification is not restricted to employees rated Exceeds Expectations. |
+| BR-06 | **Addressable exit:** a flagged regrettable exit with a recorded reason of Compensation, Career Growth, Manager/Leadership, or Workload/Burnout. Relocation is excluded from this addressable subset. |
+| BR-07 | **Retention exposure:** the modeled sum of replacement cash cost and estimated ramp-up productivity loss for exits that are both regrettable and addressable. |
+| BR-08 | **Total modeled exposure:** retention exposure plus vacancy cash cost. Opportunity risk is reported separately as notional margin risk and is never included in total modeled exposure. |
 | BR-09 | **Seats short** is calculated per role and site as the larger of zero and (approved plan minus active headcount). A surplus never offsets a shortage elsewhere. |
 | BR-10 | **Uncovered seats** are seats short minus active requisitions, per role and site, never below zero. They need a new requisition, not faster hiring. |
 | BR-11 | **Active requisition:** status Open or Offer Extended. On Hold is paused, costs zero and covers no seat. |
-| BR-12 | **Escalated seat:** an active requisition open more than 60 calendar days, in non-Support roles. |
+| BR-12 | **Escalated seat:** an active requisition open for 60 or more calendar days (`>= 60`), in non-Support roles. |
 | BR-13 | **Lead lever** for a role by site is the larger cost line: Retain if retention exposure is higher, otherwise Hire. |
-| BR-14 | **Recommended action** follows the intake gap (50% or more of short seats uncovered), SLA breach (33% or more past SLA) and the dominant exit driver (50% or more of regrettable exits). |
+| BR-14 | **Recommended action:** Department hiring actions use the 50% uncovered-seat and 33% past-SLA thresholds. Retention actions use the four mapped exit reasons, individually or in defined pairs, when they account for at least 50% of all flagged regrettable exits. Department-specific driver recommendations require at least 5 exits; role/site recommendations use a generic stay plan below 3 exits and separate hiring triggers. |
 | BR-15 | **Bullet gap and color:** gap = regrettable rate minus ceiling, each rounded to 0.1 percentage point first. The company-wide row is slate. A department is terracotta at +2.0pp or more, amber above the ceiling but under +2.0pp, and slate when within the ceiling. The row is blank when the rate is privacy-suppressed. |
-| BR-16 | **Exit reason share:** a reason's replacement cost divided by total retention exposure. Reasons outside the addressable list show "(non-addressable)" instead of a share. |
+| BR-16 | **Exit reason cost-to-exposure ratio:** For each mapped addressable reason, display replacement cash cost plus ramp-up productivity loss for flagged regrettable exits as a percentage of total retention exposure. Reasons outside the addressable mapping with a nonblank cost display "(non-addressable)"; the all-reason total may exceed retention exposure. |
 
-All thresholds sit in the `cfg_threshold` table. See [`kpi_definitions.md`](kpi_definitions.md) for the full list.
+Most configurable report thresholds are stored in the `cfg_threshold` table. Some decision triggers remain hard-coded in DAX and are documented in [`kpi_definitions.md`](kpi_definitions.md), which also provides the full KPI and threshold definitions.
 
 ## 4. Data requirements
 
@@ -115,16 +115,16 @@ All thresholds sit in the `cfg_threshold` table. See [`kpi_definitions.md`](kpi_
 
 | Test | Pass condition |
 |---|---|
-| G1 Keys | 14 relationships checked, no orphans, no NULL cells |
-| G2 Headcount identity | Headcount(t) = Headcount(t-1) + joiners - exits for every month |
-| G3 Exit linkage | Exits end a snapshot run |
-| G4 Cost integrity | On-hold rows cost 0, weekly days at most 5, costs not negative |
-| G5 Cost reconciliation | Role costs within 0.934 to 1.056 of staging hiring actuals |
-| G6 Flag integrity | Regrettable = voluntary and rating 1; addressable follows the reason mapping |
-| G7 Calendar integrity | Fridays flagged, working days Monday to Friday, offset 0 = Sep 2026 |
-| G8 Plan and targets | 60 month-ends x 32 roles x 4 sites |
-| G9 Status coherence | One row per requisition per week |
-| G10 Privacy | No personal-data columns |
+| G1 Keys and reconciliation | Validate reporting relationships, foreign keys, primary-key uniqueness, NULLs, expected RPT inventory and row counts, and Gold-to-RPT reconciliation |
+| G2 Headcount identity | Monthly headcount reconciles to prior-month headcount + joiners - exits; employee-month rows are unique and snapshots use closed month-ends |
+| G3 Exit linkage | Intra-month exits are distinguished from snapshot-ending exits; each snapshot-ending exit's final employee snapshot is the month-end immediately before the exit month, with no snapshots in or after the exit month |
+| G4 Cost integrity | On-hold and inactive vacancies have zero cost; weekly working days are valid for the calendar week; vacancy and separation costs are non-negative |
+| G5 Cost reconciliation | Compare average modeled backfill cost per separation by role with average external hiring cost by role, excluding internal fills |
+| G6 Flag integrity | Regrettable flags are voluntary and include both Exceeds- and Meets-rated exits; addressable flags follow the approved reason mapping |
+| G7 Calendar integrity | Validate calendar continuity, Friday week-ends, month-end flags, working-day flags and reporting-period offsets |
+| G8 Plan and targets | Validate plan coverage across 60 month-ends, 32 roles and 4 sites, along with department targets and required threshold configuration |
+| G9 Status coherence | One row per requisition per week; role, site and type remain consistent; cumulative-day values and escalation flags are validated |
+| G10 Privacy | No direct personal-data or money-detail columns are present in the RPT model |
 | T1 | Seats short for the enterprise equals the sum of departments; uncovered seats do not exceed seats short |
 | T2 | Total exposure equals retention exposure plus vacancy cost; department exposure sums to enterprise; Pareto, tenure by grade and aging totals tie to their headline figures |
 

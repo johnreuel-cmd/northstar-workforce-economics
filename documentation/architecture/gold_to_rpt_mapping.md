@@ -21,7 +21,7 @@ What the transformation does:
 1. **Keeps the grain** of the four facts that carry over (same row counts).
 2. **Flattens** `dim_job_role` and `dim_department` into one `dim_role`.
 3. **Renames** `dim_location` to `dim_site` and `location_key` to `site_key`.
-4. **Minimizes reporting scope** by dropping employee-level payroll, role salary bands, plan budgets, performance ratings, employee profile attributes, and tables not used by the triage report (keeping only the vacancy and replacement cost columns required for exposure).5. 
+4. **Minimizes reporting scope** by dropping employee-level payroll, role salary bands, plan budgets, performance ratings, employee profile attributes, and tables not used by the triage report (keeping only the vacancy and replacement cost columns required for exposure).
 5. **Recomputes** vacancy and exit fields from the calendar and requisition open dates (section 5).
 6. **Adds** `cfg_threshold`, a configuration table with no gold equivalent.
 
@@ -50,7 +50,7 @@ What the transformation does:
 | `dim_employee_profile` | Personal-data columns removed. `employee_key` stays on the facts as an identifier with no dimension table. |
 | `dim_employment_type` | Not used by the reporting model. |
 | `dim_manager_team` | Not used by the reporting model. |
-| `dim_performance_rating` | Not used by the reporting model. The correction in section 5 is applied before the column is dropped. |
+| `dim_performance_rating` | Not exposed in the reporting model. Its rating values are used only when reviewing the source regrettable-flag classification. |
 | `dim_scenario_assumptions` | Not used by the reporting model. |
 
 ## 3. Column-level mapping
@@ -201,11 +201,11 @@ No gold table. It holds 12 report parameters (`parameter_name`, `parameter_value
 | `employee_key` | `employee_key` (identifier on two facts, no dimension) |
 | `employment_type_key`, `manager_team_key`, `performance_rating_key` | removed |
 
-## 5. Corrections applied during the transformation
+## 5. Corrections and derived-field changes during the transformation
 
 | Area | Correction |
 |---|---|
-| Exit rating | 77 regrettable exits carried a "Meets Expectations" rating. The rating at exit was corrected to "Exceeds Expectations" so the regrettable flag equals voluntary exit plus high performer. The rating column is not in rpt. Flag values are the same in gold and rpt. |
+| Exit rating and regrettable flag | 77 flagged regrettable exits carry a "Meets Expectations" rating in the fixed Gold source. The report preserves the source regrettable flag, so the classification is not Exceeds-only. Gold and RPT flag values are identical; the performance-rating field is not exposed in RPT. |
 | Exit tenure band | 4 exits had a tenure band that did not match `tenure_years`. The band was recomputed (`tenure_band_key` differs from gold on those 4 rows). |
 | Vacancy fields | Calendar days, weekly working days, age bucket, escalated flag, weekly cash cost and opportunity risk were recomputed from requisition open dates and the calendar. Cumulative working days differ from gold on 155 of 10,545 rows. |
 | Requisition status | Taken only from the weekly snapshot. The requisition dimension is removed. |

@@ -18,7 +18,7 @@
       G3   Exit linkage
       G4   Cost integrity       + weekly days vs the calendar week
       G5   Cost reconciliation
-      G6   Flag integrity       + documented rating correction (77)
+      G6   Flag integrity       + 77 Meets-rated flagged exits
       G7   Calendar integrity
       G8   Plan and targets     + department targets, site order, cfg_threshold
       G9   Status coherence     + documented cumulative-day change (155), escalation
@@ -69,10 +69,10 @@ DECLARE @cal_end              DATE = '20261231';
 DECLARE @g5_ratio_low         DECIMAL(9,4) = 0.934;
 DECLARE @g5_ratio_high        DECIMAL(9,4) = 1.056;
 
-/* Documented corrections (gold_to_rpt_mapping.md, section 5) */
+/* Documented source exceptions and derived-field differences (mapping section 5) */
 DECLARE @exp_tenure_band_fixes   INT = 4;
 DECLARE @exp_cum_wd_changes      INT = 155;
-DECLARE @exp_rating_fixes        INT = 77;
+DECLARE @exp_meets_flagged_exits INT = 77;
 /* Rating keys as used by the original script. Confirm against gold.dim_performance_rating. */
 DECLARE @rating_top_key          INT = 1;
 DECLARE @rating_second_key       INT = 2;
@@ -596,8 +596,8 @@ VALUES
 
 /* ============================================================================
    G6: FLAG INTEGRITY - NULL-safe
-   Regrettable = voluntary exit with a top rating. Rating key @rating_second_key
-   is allowed only because of the documented rating correction (77 exits).
+   Regrettable flags are preserved from Gold. Accepted ratings include Exceeds
+   and Meets; 77 flagged exits in the fixed source carry the Meets rating.
    ============================================================================ */
 INSERT INTO #Checks (gate_id, check_name, expected_value, actual_value)
 VALUES
@@ -610,7 +610,7 @@ VALUES
         SELECT separation_key, is_regrettable_flag, is_addressable_flag FROM rpt.fact_separation
         EXCEPT
         SELECT separation_key, is_regrettable_flag, is_addressable_flag FROM gold.fact_separation) AS x)),
- ('G6', 'Regrettable but not voluntary with rating in (top, second)', 0,
+ ('G6', 'Regrettable flags not voluntary or outside Exceeds/Meets ratings', 0,
    (SELECT COUNT(*)
       FROM rpt.fact_separation AS r
       INNER JOIN gold.fact_separation AS w ON w.separation_key = r.separation_key
@@ -625,7 +625,7 @@ VALUES
      WHERE w.exit_type = N'Voluntary'
        AND w.performance_rating_key = @rating_top_key
        AND r.is_regrettable_flag <> 1)),
- ('G6', 'Regrettable exits carrying a non-top rating in gold (documented correction)', @exp_rating_fixes,
+ ('G6', 'Flagged regrettable exits with a Meets rating', @exp_meets_flagged_exits,
    (SELECT COUNT(*) FROM gold.fact_separation
      WHERE is_regrettable_flag = 1 AND performance_rating_key <> @rating_top_key)),
  ('G6', 'Addressable flag disagrees with the reason mapping', 0,
